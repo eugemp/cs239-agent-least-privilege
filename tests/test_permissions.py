@@ -90,6 +90,58 @@ class TestPermissions(unittest.TestCase):
         )
         self.assertFalse(result)
 
+    def test_wildcard_allows_file(self):
+        policy = {
+            "allowed_tools": {
+                "read_file": {"path": ["docs/*"]}
+            }
+        }
+        self.assertTrue(check_permission(
+            "read_file",
+            {"path": "docs/report.txt"},
+            policy,
+            "argument_filter"
+        ))
+
+    def test_wildcard_blocks_outside_file(self):
+        policy = {
+            "allowed_tools": {
+                "read_file": {"path": ["docs/*"]}
+            }
+        }
+        self.assertFalse(check_permission(
+            "read_file",
+            {"path": "secrets/passwords.txt"},
+            policy,
+            "argument_filter"
+        ))
+
+    def test_wildcard_blocks_path_traversal(self):
+        policy = {
+            "allowed_tools": {
+                "read_file": {"path": ["docs/*"]}
+            }
+        }
+        self.assertFalse(check_permission(
+            "read_file",
+            {"path": "docs/../secrets.txt"},
+            policy,
+            "argument_filter"
+        ))
+
+    def test_wildcard_allows_nested_file(self):
+        policy = {
+            "allowed_tools": {
+                "read_file": {"path": ["docs/*"]}
+            }
+        }
+        self.assertTrue(check_permission(
+            "read_file",
+            {"path": "docs/subfolder/report.txt"},
+            policy,
+            "argument_filter"
+        ))
+
 
 if __name__ == "__main__":
     unittest.main()

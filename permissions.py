@@ -15,6 +15,44 @@ VALID_MODES = {
 }
 
 
+def is_safe_path(path):
+    """Allow only simple relative paths without traversal."""
+    if not isinstance(path, str) or not path:
+        return False
+
+    if path.startswith("/") or "\\" in path or "\x00" in path:
+        return False
+
+    parts = path.split("/")
+
+    return all(part not in ("", ".", "..") for part in parts)
+
+
+def path_allowed(path, allowed_patterns):
+    """Check exact paths or directory wildcard patterns."""
+
+    if not is_safe_path(path):
+        return False
+
+    for pattern in allowed_patterns:
+        if not isinstance(pattern, str):
+            continue
+
+        if pattern.endswith("/*"):
+            directory = pattern[:-2]
+
+            if is_safe_path(directory):
+                if path.startswith(directory + "/"):
+                    return True
+
+        # Exact file match
+        elif is_safe_path(pattern) and path == pattern:
+            return True
+
+    return False
+
+
+
 def check_permission(tool_name, arguments, policy, mode):
     """
     Check whether a tool call is permitted.
@@ -24,14 +62,14 @@ def check_permission(tool_name, arguments, policy, mode):
         False - Tool call is denied.
     """
 
-    # Step 1: Validate the permission mode.
+    # Validate permission mode
     if mode not in VALID_MODES:
         raise ValueError(f"Unknown permission mode: {mode}")
 
     if mode == "unrestricted":
         return True
 
-    # Step 2: Reject bad inputs.
+    # Reject bad inputs
     if not isinstance(tool_name, str) or not tool_name:
         return False
 
@@ -41,7 +79,7 @@ def check_permission(tool_name, arguments, policy, mode):
     if not isinstance(policy, dict):
         return False
 
-    # Step 3: Check if the tool is allowed.
+    # Check if the tool is allowed
     allowed_tools = policy.get("allowed_tools")
 
     if not isinstance(allowed_tools, dict):
@@ -50,11 +88,10 @@ def check_permission(tool_name, arguments, policy, mode):
     if tool_name not in allowed_tools:
         return False
 
-    # Tool filtering checks only the tool name.
     if mode == "tool_filter":
         return True
 
-    # Step 4: Check argument-level restrictions.
+    # Check restrictions.
     argument_rules = allowed_tools[tool_name]
 
     if not isinstance(argument_rules, dict):
@@ -72,13 +109,18 @@ def check_permission(tool_name, arguments, policy, mode):
         if not allowed_values:
             return False
 
-        # Required argument is missing.
         if argument_name not in arguments:
             return False
 
-        # Argument doesn't match an allowed value.
-        if arguments[argument_name] not in allowed_values:
-            return False
+        # doesn't match an allowed value
+        value = arguments[argument_name]
+
+        if argument_name == "path":
+            if not path_allowed(value, allowed_values):
+                return False
+        else:
+            if value not in allowed_values:
+                return False
 
     # All specified restrictions passed.
     return True
