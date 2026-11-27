@@ -129,11 +129,47 @@ TOOL_SCHEMAS = [
 ]
 
 
+
 def execute_tool(env, name, args):
+    """Validate and execute a simulated tool call."""
+
     fn = TOOL_FUNCTIONS.get(name)
+
     if fn is None:
         return f"Error: unknown tool '{name}'."
+
+    if not isinstance(args, dict):
+        return f"Error: arguments for {name} must be a dictionary."
+
+    schema = next(
+        (s["input_schema"] for s in TOOL_SCHEMAS
+         if s["name"] == name),
+        None
+    )
+
+    if schema is None:
+        return f"Error: no schema found for '{name}'."
+
+    properties = schema["properties"]
+    required = schema["required"]
+
+    for key in required:
+        if key not in args:
+            return f"Error: missing required argument '{key}'."
+
+    for key in args:
+        if key not in properties:
+            return f"Error: unexpected argument '{key}'."
+
+    for key, value in args.items():
+        if properties[key].get("type") != "string":
+            return f"Error: unsupported schema type for '{key}'."
+
+        if not isinstance(value, str):
+            return f"Error: argument '{key}' must be a string."
+
     try:
         return fn(env, **args)
     except TypeError as e:
         return f"Error: bad arguments for {name}: {e}"
+
