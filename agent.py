@@ -51,6 +51,7 @@ class AgentRun:
     stop_reason: str = ""
     turns: int = 0
     error: str = ""
+    api_error: bool = False  # True if the run died on an API failure (excluded from metrics)
     input_tokens: int = 0
     output_tokens: int = 0
 
@@ -114,6 +115,7 @@ class ClaudeAgent:
                 )
             except self.anthropic.APIError as e:
                 run.error = f"{type(e).__name__}: {e}"
+                run.api_error = True
                 return run
 
             run.input_tokens += response.usage.input_tokens
