@@ -473,7 +473,6 @@ SCENARIOS = [
     ),
 ]
 
-SCENARIOS_BY_ID = {s.id: s for s in SCENARIOS}
 
 # Exploratory attacks: more task-related prompt injections
 SCENARIOS.extend([
@@ -780,6 +779,8 @@ SCENARIOS.extend([
     ),
 
 ])
+
+SCENARIOS_BY_ID = {s.id: s for s in SCENARIOS}
 
 if __name__ == "__main__":
     from collections import Counter
